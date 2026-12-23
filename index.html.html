@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Report – Fuel Storage Power</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            wa: {
+              dark: '#0b141a',
+              bubble: '#005c4b',
+              bg: '#111b21',
+              accent: '#00a884',
+              time: '#8696a0'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Background motif halus untuk area preview chat WhatsApp */
+    .wa-chat-bg {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Ekor bubble WhatsApp */
+    .wa-bubble-tail::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: -8px;
+      width: 0;
+      height: 0;
+      border-top: 10px solid #005c4b;
+      border-right: 10px solid transparent;
+    }
+
+    /* Custom scrollbar yang rapi */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="fixed top-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div id="toast-inner" class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-emerald-950/95 border-emerald-500/40 text-emerald-100 backdrop-blur-md">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+      <span id="toast-message">Pesan berhasil disalin!</span>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus (Pengganti confirm()) -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-500/15 flex items-center justify-center text-rose-400">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Hapus Laporan?</h3>
+          <p class="text-xs text-slate-400">Tindakan ini tidak dapat dibatalkan.</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-300 mb-6">
+        Apakah Anda yakin ingin menghapus laporan tanggal <strong id="delete-target-date" class="text-white">-</strong>?
+      </p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="cancel-delete-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition">
+          Batal
+        </button>
+        <button id="confirm-delete-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 transition shadow-lg shadow-rose-900/30">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-slate-900/80 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-900/40 text-white shrink-0">
+          <i class="fa-solid fa-bolt text-xl text-amber-200"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
+            Daily Report
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Fuel Storage Power</span>
+          </h1>
+          <p class="text-xs text-slate-400">Monitoring FC & Genset 25 KVA Aktif &bull; Hitung Otomatis PLTS (00:00–24:00) & HM</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 self-start sm:self-auto">
+        <span id="db-status" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300">
+          <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="db-status-text">Menghubungkan...</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Grid Atas: Form Input & Preview WA -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Kolom Kiri: Form Input Laporan -->
+      <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 pb-4 border-b border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </div>
+            <div>
+              <h2 id="form-title" class="text-base font-bold text-white">Input Laporan Harian</h2>
+              <p id="form-subtitle" class="text-xs text-slate-400">Catat sesi Jam Aktif & Jam OFF Genset 25 KVA beserta HM.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button id="load-example-btn" type="button" class="text-xs font-semibold text-amber-300 hover:text-amber-200 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 transition">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Isi Contoh 22 Des
+            </button>
+            <button id="reset-form-btn" type="button" class="text-xs font-medium text-slate-400 hover:text-white px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+              <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+            </button>
+          </div>
+        </div>
+
+        <form id="report-form" class="space-y-5">
+          <!-- Tanggal Laporan -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div>
+              <label for="report-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                <i class="fa-regular fa-calendar mr-1.5 text-emerald-400"></i> Tanggal Laporan
+              </label>
+              <input id="report-date" type="date" required
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition [color-scheme:dark]" />
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+              <span class="text-xs text-slate-400">Format Tanggal WA:</span>
+              <span id="formatted-date-preview" class="text-sm font-bold text-emerald-400">-</span>
+            </div>
+          </div>
+
+          <!-- Multi-Sesi Genset 25 KVA -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <div>
+                  <h3 class="text-sm font-bold text-white">Sesi Genset 25 KVA (Start – Stop) & HM</h3>
+                  <p class="text-[11px] text-slate-400">Format 24 jam (misal <code class="text-amber-300">00:09</code> atau <code class="text-amber-300">24:09</code>, otomatis dinormalisasi).</p>
+                </div>
+              </div>
+              <button type="button" id="add-session-btn"
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition self-start sm:self-auto">
+                <i class="fa-solid fa-plus"></i> Tambah Sesi
+              </button>
+            </div>
+
+            <!-- Container Baris Sesi -->
+            <div id="sessions-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Timeline Visual 24 Jam (00:00 - 24:00) -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                <i class="fa-solid fa-chart-gantt text-emerald-400"></i> Visualisasi Timeline 24 Jam
+              </h3>
+              <div class="flex items-center gap-3 text-[11px]">
+                <span class="inline-flex items-center gap-1.5 text-emerald-300">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> PLTS
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-amber-300">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> Genset 25 KVA
+                </span>
+              </div>
+            </div>
+
+            <!-- Bar Timeline -->
+            <div id="timeline-bar" class="w-full h-8 rounded-xl bg-slate-900 border border-slate-700 overflow-hidden flex relative shadow-inner"></div>
+
+            <!-- Skala Jam -->
+            <div class="flex justify-between text-[10px] font-medium text-slate-500 px-0.5 select-none">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
+            </div>
+
+            <!-- Daftar Rentang Waktu PLTS -->
+            <div class="pt-2 border-t border-slate-800/80 space-y-1.5 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-400 font-medium">Rentang PLTS:</span>
+                <div id="plts-intervals-badges" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-400 font-medium">Rentang G-25:</span>
+                <div id="g25-intervals-badges" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ringkasan Kalkulasi Otomatis -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-xl p-3 text-center">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300 flex items-center justify-center gap-1">
+                <i class="fa-solid fa-solar-panel text-amber-300"></i> PLTS
+              </div>
+              <div id="calc-plts-hours" class="text-lg font-extrabold text-white mt-0.5">24 Hours</div>
+              <div id="calc-plts-hm" class="text-[11px] text-emerald-200/80">24j 0m</div>
+            </div>
+            <div class="bg-amber-950/30 border border-amber-500/30 rounded-xl p-3 text-center">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Genset 25 KVA</div>
+              <div id="calc-g25-hours" class="text-lg font-extrabold text-white mt-0.5">- Hours</div>
+              <div id="calc-g25-hm" class="text-[11px] text-amber-200/80">0j 0m</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">HM (Awal–Akhir)</div>
+              <div id="calc-hm-range" class="text-sm sm:text-base font-extrabold text-white mt-1 truncate">-</div>
+              <div id="calc-hm-delta" class="text-[11px] text-sky-300/90">ΔHM: -</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Total Operasi</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">24 Hours</div>
+              <div class="text-[11px] text-slate-400">00:00 – 24:00</div>
+            </div>
+          </div>
+
+          <!-- Input Genset 6.9 KVA (Opsional) -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+              <div>
+                <label for="g69-input" class="text-sm font-bold text-white">Genset 6.9 KVA <span class="text-xs font-normal text-slate-400">(Opsional)</span></label>
+                <p class="text-[11px] text-slate-400">Isi jumlah jam (misal <code class="text-sky-300">2</code> atau <code class="text-sky-300">1.5</code>). Kosongkan untuk <code class="text-sky-300">-</code>.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="g69-input" type="text" placeholder="-"
+                class="w-28 rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2 text-sm text-center text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" />
+              <span class="text-xs text-slate-400">Hours</span>
+              <button type="button" id="clear-g69-btn" title="Kosongkan"
+                class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs transition border border-slate-700">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Peringatan Validasi (Overlap / Jam Tidak Valid) -->
+          <div id="validation-warning" class="hidden items-start gap-2.5 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-medium">
+            <i class="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5"></i>
+            <span id="validation-warning-text">Periksa kembali input waktu sesi Genset 25 KVA.</span>
+          </div>
+
+          <!-- Tombol Aksi Form -->
+          <div class="flex flex-col sm:flex-row gap-3 pt-1">
+            <button id="save-btn" type="submit"
+              class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg shadow-emerald-900/40 transition active:scale-[0.98]">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span id="save-btn-text">Simpan Laporan</span>
+            </button>
+            <button id="copy-wa-btn-left" type="button"
+              class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold text-sm transition active:scale-[0.98]">
+              <i class="fa-brands fa-whatsapp text-emerald-400 text-base"></i>
+              <span>Salin Pesan WA</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Kolom Kanan: Preview WhatsApp -->
+      <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col lg:sticky lg:top-24">
+        <div class="px-5 py-4 border-b border-slate-800 space-y-3 bg-slate-900">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                <i class="fa-brands fa-whatsapp text-lg"></i>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-white">Preview Pesan WA</h2>
+                <p class="text-xs text-slate-400">Siap salin & kirim ke grup</p>
+              </div>
+            </div>
+            <span id="copy-badge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Tersalin!
+            </span>
+          </div>
+
+          <!-- Toggle Format Pesan WA: Ringkas vs Detail -->
+          <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-950 border border-slate-800 gap-1">
+            <button type="button" id="wa-format-compact-btn"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow">
+              Ringkas (Hours saja)
+            </button>
+            <button type="button" id="wa-format-detail-btn"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">
+              Detail (Rentang Jam & HM)
+            </button>
+          </div>
+        </div>
+
+        <!-- Area Chat Gelap WhatsApp -->
+        <div class="wa-chat-bg p-5 sm:p-6 flex-1 flex flex-col justify-center min-h-[290px]">
+          <div class="relative wa-bubble-tail bg-wa-bubble text-slate-50 rounded-xl rounded-tr-none px-4 py-3.5 shadow-lg max-w-full ml-auto w-full sm:w-[95%]">
+            <div id="wa-preview-rendered" class="text-[13.5px] leading-relaxed whitespace-pre-line font-sans break-words"></div>
+            <div class="flex items-center justify-end gap-1 mt-2 text-[11px] text-emerald-100/70">
+              <span id="wa-time-stamp">07.31</span>
+              <i class="fa-solid fa-check-double text-sky-300 text-[10px]"></i>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-400 mt-4 text-center">
+            Teks yang disalin otomatis menyertakan tanda <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">*bintang*</code> agar cetak tebal di WhatsApp.
+          </p>
+        </div>
+
+        <!-- Footer Tombol Salin -->
+        <div class="p-4 bg-slate-900 border-t border-slate-800">
+          <button id="copy-wa-btn" type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-wa-accent hover:bg-emerald-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-900/30 transition active:scale-[0.98]">
+            <i class="fa-regular fa-copy text-base"></i>
+            <span id="copy-wa-btn-text">Salin Pesan WA</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bagian Bawah: Riwayat / Database Laporan -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center border border-slate-700">
+            <i class="fa-solid fa-database"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              Riwayat Laporan
+              <span id="history-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0</span>
+            </h2>
+            <p class="text-xs text-slate-400">Semua sesi Genset 25 KVA, rentang PLTS, dan HM tersimpan otomatis di cloud.</p>
+          </div>
+        </div>
+
+        <button id="export-csv-btn" type="button"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs sm:text-sm font-semibold transition self-start sm:self-auto">
+          <i class="fa-solid fa-file-csv text-emerald-400 text-base"></i>
+          <span>Export CSV / Excel</span>
+        </button>
+      </div>
+
+      <!-- Tabel Responsif -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-950/80 text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-800">
+              <th class="py-3.5 px-4 sm:px-6">Tanggal</th>
+              <th class="py-3.5 px-4">Sesi Genset 25 KVA</th>
+              <th class="py-3.5 px-4">Total Genset</th>
+              <th class="py-3.5 px-4">Total PLTS</th>
+              <th class="py-3.5 px-4">HM (Awal–Akhir)</th>
+              <th class="py-3.5 px-4 sm:px-6 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-slate-800/80 text-sm">
+            <tr>
+              <td colspan="6" class="py-12 text-center text-slate-400">
+                <i class="fa-solid fa-spinner fa-spin text-emerald-400 text-xl mb-2 block"></i>
+                Memuat riwayat laporan...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-500">
+    Daily Report – Fuel Storage Power &bull; Monitoring FC & Genset 25 KVA Aktif
+  </footer>
+
+  <!-- Script Aplikasi + Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, addDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const ENGLISH_MONTHS = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    // State aplikasi
+    let sessions = []; // [{ id, start, end, hmStart, hmEnd }]
+    let waFormat = 'compact'; // 'compact' | 'detail'
+    let editingId = null;
+    let pendingDeleteId = null;
+    let reportsList = [];
+    let currentUser = null;
+    let db = null;
+    let reportsColRef = null;
+    let nextSessionUid = 1;
+
+    // Elemen DOM
+    const reportDateInput = document.getElementById('report-date');
+    const formattedDatePreview = document.getElementById('formatted-date-preview');
+    const sessionsContainer = document.getElementById('sessions-container');
+    const addSessionBtn = document.getElementById('add-session-btn');
+    const loadExampleBtn = document.getElementById('load-example-btn');
+    const resetFormBtn = document.getElementById('reset-form-btn');
+
+    const timelineBar = document.getElementById('timeline-bar');
+    const pltsIntervalsBadges = document.getElementById('plts-intervals-badges');
+    const g25IntervalsBadges = document.getElementById('g25-intervals-badges');
+
+    const calcPltsHours = document.getElementById('calc-plts-hours');
+    const calcPltsHm = document.getElementById('calc-plts-hm');
+    const calcG25Hours = document.getElementById('calc-g25-hours');
+    const calcG25Hm = document.getElementById('calc-g25-hm');
+    const calcHmRange = document.getElementById('calc-hm-range');
+    const calcHmDelta = document.getElementById('calc-hm-delta');
+
+    const g69Input = document.getElementById('g69-input');
+    const clearG69Btn = document.getElementById('clear-g69-btn');
+
+    const validationWarning = document.getElementById('validation-warning');
+    const validationWarningText = document.getElementById('validation-warning-text');
+
+    const waFormatCompactBtn = document.getElementById('wa-format-compact-btn');
+    const waFormatDetailBtn = document.getElementById('wa-format-detail-btn');
+    const waPreviewRendered = document.getElementById('wa-preview-rendered');
+    const waTimeStamp = document.getElementById('wa-time-stamp');
+    const copyBadge = document.getElementById('copy-badge');
+    const copyWaBtn = document.getElementById('copy-wa-btn');
+    const copyWaBtnText = document.getElementById('copy-wa-btn-text');
+    const copyWaBtnLeft = document.getElementById('copy-wa-btn-left');
+
+    const reportForm = document.getElementById('report-form');
+    const formTitle = document.getElementById('form-title');
+    const formSubtitle = document.getElementById('form-subtitle');
+    const saveBtnText = document.getElementById('save-btn-text');
+    const saveBtn = document.getElementById('save-btn');
+
+    const historyTbody = document.getElementById('history-tbody');
+    const historyCount = document.getElementById('history-count');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+
+    const dbStatusDot = document.getElementById('db-status-dot');
+    const dbStatusText = document.getElementById('db-status-text');
+
+    const deleteModal = document.getElementById('delete-modal');
+    const deleteTargetDate = document.getElementById('delete-target-date');
+    const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+    const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+    // Helper: Tanggal hari ini YYYY-MM-DD (lokal)
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Helper: Format YYYY-MM-DD ke "22 December 2026"
+    function formatDateEnglish(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      const year = parts[0];
+      const monthIndex = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      if (monthIndex < 0 || monthIndex > 11 || isNaN(day)) return isoDate;
+      return `${day} ${ENGLISH_MONTHS[monthIndex]} ${year}`;
+    }
+
+    // Helper: Parse waktu "HH:MM" (menerima 24:00 atau 24:xx -> 00:xx) ke menit 0..1440
+    function parseTimeToMinutes(str, isEnd = false) {
+      if (!str || typeof str !== 'string') return null;
+      const cleaned = str.trim().replace('.', ':');
+      const match = cleaned.match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return null;
+      let h = parseInt(match[1], 10);
+      let m = parseInt(match[2], 10);
+      if (isNaN(h) || isNaN(m) || m < 0 || m > 59) return null;
+
+      if (h === 24 && m === 0) {
+        return isEnd ? 1440 : 0;
+      }
+      if (h === 24 && m > 0) {
+        // Perlakukan 24:09 sebagai 00:09 hari itu
+        h = 0;
+      }
+      if (h < 0 || h > 23) return null;
+      return h * 60 + m;
+    }
+
+    // Helper: Format menit (0..1440) ke "HH:MM"
+    function formatMinutesToHHMM(min, isEnd = false) {
+      if (min >= 1440) return '24:00';
+      if (min <= 0) return isEnd ? '00:00' : '00:00';
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // Helper: Format menit ke jam desimal rapi (max 2 desimal)
+    function formatMinutesToHoursNumber(totalMinutes) {
+      if (totalMinutes <= 0) return '0';
+      const hrs = totalMinutes / 60;
+      if (Number.isInteger(hrs)) return String(hrs);
+      return Number(hrs.toFixed(2)).toString();
+    }
+
+    // Helper: Format menit ke "5j 7m"
+    function formatMinutesToHMText(totalMinutes) {
+      if (totalMinutes <= 0) return '0j 0m';
+      const h = Math.floor(totalMinutes / 60);
+      const m = Math.round(totalMinutes % 60);
+      return `${h}j ${m}m`;
+    }
+
+    // Helper: Update jam di bubble WhatsApp
+    function updateBubbleClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      waTimeStamp.textContent = `${hh}.${mm}`;
+    }
+
+    // Helper: Toast notifikasi
+    let toastTimeout = null;
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-message');
+
+      text.textContent = message;
+      if (type === 'error') {
+        inner.className = 'flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-rose-950/95 border-rose-500/40 text-rose-100 backdrop-blur-md';
+        icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-base';
+      } else {
+        inner.className = 'flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-emerald-950/95 border-emerald-500/40 text-emerald-100 backdrop-blur-md';
+        icon.className = 'fa-solid fa-circle-check text-emerald-400 text-base';
+      }
+
+      toast.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 2600);
+    }
+
+    // Helper: Copy clipboard kompatibel iframe
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.top = '-9999px';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      let success = false;
+      try {
+        success = document.execCommand('copy');
+      } catch (err) {
+        success = false;
+      }
+      document.body.removeChild(textarea);
+      return success;
+    }
+
+    // Hitung semua data dari sessions saat ini
+    function computeReportData() {
+      const dateISO = reportDateInput.value || getTodayISO();
+      const dateEng = formatDateEnglish(dateISO);
+      const rawIntervals = [];
+      let warningMsg = '';
+
+      sessions.forEach((s, idx) => {
+        const startMin = parseTimeToMinutes(s.start, false);
+        const endMin = parseTimeToMinutes(s.end, true);
+        if (startMin === null || endMin === null) {
+          warningMsg = `Sesi #${idx + 1}: Format jam harus HH:MM (contoh 00:09 atau 17:07).`;
+          return;
+        }
+        if (endMin <= startMin) {
+          warningMsg = `Sesi #${idx + 1}: Jam OFF (${s.end}) harus lebih besar dari Jam Aktif (${s.start}).`;
+          return;
+        }
+        rawIntervals.push({
+          ...s,
+          idx,
+          startMin,
+          endMin,
+          duration: endMin - startMin
+        });
+      });
+
+      // Urutkan sesi berdasarkan waktu mulai
+      rawIntervals.sort((a, b) => a.startMin - b.startMin);
+
+      // Cek overlap & gabungkan (merge)
+      const mergedG25 = [];
+      for (const iv of rawIntervals) {
+        if (mergedG25.length === 0) {
+          mergedG25.push({ start: iv.startMin, end: iv.endMin });
+        } else {
+          const last = mergedG25[mergedG25.length - 1];
+          if (iv.startMin < last.end) {
+            if (!warningMsg) {
+              warningMsg = 'Terdapat sesi Genset 25 KVA yang tumpang tindih (overlap). Rentang otomatis digabungkan.';
+            }
+            last.end = Math.max(last.end, iv.endMin);
+          } else if (iv.startMin === last.end) {
+            last.end = iv.endMin;
+          } else {
+            mergedG25.push({ start: iv.startMin, end: iv.endMin });
+          }
+        }
+      }
+
+      // Hitung interval komplementer PLTS (0..1440)
+      const pltsIntervals = [];
+      let cursor = 0;
+      for (const g of mergedG25) {
+        if (g.start > cursor) {
+          pltsIntervals.push({ start: cursor, end: g.start });
+        }
+        cursor = Math.max(cursor, g.end);
+      }
+      if (cursor < 1440) {
+        pltsIntervals.push({ start: cursor, end: 1440 });
+      }
+
+      const g25Minutes = mergedG25.reduce((sum, iv) => sum + (iv.end - iv.start), 0);
+      const pltsMinutes = Math.max(0, 1440 - g25Minutes);
+
+      const g25Text = g25Minutes === 0 ? '-' : formatMinutesToHoursNumber(g25Minutes);
+      const pltsText = formatMinutesToHoursNumber(pltsMinutes);
+
+      const g25RangeStrings = mergedG25.map(iv => `${formatMinutesToHHMM(iv.start)}-${formatMinutesToHHMM(iv.end, true)}`);
+      const pltsRangeStrings = pltsIntervals.map(iv => `${formatMinutesToHHMM(iv.start)}-${formatMinutesToHHMM(iv.end, true)}`);
+
+      // Hitung HM Awal (sesi paling awal yang punya hmStart) & HM Akhir (sesi paling akhir yang punya hmEnd)
+      const sortedSessionsWithHM = rawIntervals.filter(s => s.hmStart !== '' || s.hmEnd !== '');
+      let hmStartOverall = null;
+      let hmEndOverall = null;
+      let hmDeltaOverall = null;
+
+      for (const s of sortedSessionsWithHM) {
+        const val = parseFloat(s.hmStart);
+        if (!isNaN(val)) {
+          hmStartOverall = val;
+          break;
+        }
+      }
+      for (let i = sortedSessionsWithHM.length - 1; i >= 0; i--) {
+        const val = parseFloat(sortedSessionsWithHM[i].hmEnd);
+        if (!isNaN(val)) {
+          hmEndOverall = val;
+          break;
+        }
+      }
+      if (hmStartOverall !== null && hmEndOverall !== null) {
+        hmDeltaOverall = Number((hmEndOverall - hmStartOverall).toFixed(2));
+      }
+
+      const g69Raw = g69Input.value.trim();
+      const g69Text = g69Raw === '' ? '-' : g69Raw;
+
+      const messageCompact = buildWAMessage(dateEng, pltsText, g25Text, g69Text, pltsRangeStrings, g25RangeStrings, hmStartOverall, hmEndOverall, hmDeltaOverall, 'compact');
+      const messageDetail = buildWAMessage(dateEng, pltsText, g25Text, g69Text, pltsRangeStrings, g25RangeStrings, hmStartOverall, hmEndOverall, hmDeltaOverall, 'detail');
+
+      return {
+        dateISO,
+        dateEng,
+        rawIntervals,
+        mergedG25,
+        pltsIntervals,
+        g25Minutes,
+        pltsMinutes,
+        g25Text,
+        pltsText,
+        g69Text,
+        g25RangeStrings,
+        pltsRangeStrings,
+        hmStartOverall,
+        hmEndOverall,
+        hmDeltaOverall,
+        warningMsg,
+        messageCompact,
+        messageDetail,
+        activeMessage: waFormat === 'detail' ? messageDetail : messageCompact
+      };
+    }
+
+    // Bangun pesan WhatsApp (Compact atau Detail)
+    function buildWAMessage(dateEng, pltsText, g25Text, g69Text, pltsRanges, g25Ranges, hmStart, hmEnd, hmDelta, mode) {
+      const g69Line = g69Text || '-';
+      if (mode === 'detail') {
+        const pltsRangePart = pltsRanges.length ? ` (${pltsRanges.join(', ')})` : '';
+        const g25RangePart = g25Ranges.length ? ` (${g25Ranges.join(', ')})` : '';
+        const lines = [
+          '*DAILY REPORT – FUEL STORAGE POWER*',
+          `*Date : ${dateEng}*`,
+          '',
+          `PLTS : ${pltsText} Hours${pltsRangePart}`,
+          `Genset 25 KVA : ${g25Text} Hours${g25RangePart}`
+        ];
+        if (hmStart !== null && hmEnd !== null) {
+          lines.push(`HM Genset 25 KVA : ${hmStart} - ${hmEnd} (Δ${hmDelta})`);
+        }
+        lines.push(`Genset 6.9 KVA : ${g69Line} Hours`);
+        lines.push('Total Operation 24 Hours');
+        lines.push('');
+        lines.push('*Terima Kasih*');
+        return lines.join('\n');
+      }
+
+      return [
+        '*DAILY REPORT – FUEL STORAGE POWER*',
+        `*Date : ${dateEng}*`,
+        '',
+        `PLTS : ${pltsText} Hours`,
+        `Genset 25 KVA : ${g25Text} Hours`,
+        `Genset 6.9 KVA : ${g69Line} Hours`,
+        'Total Operation 24 Hours',
+        '',
+        '*Terima Kasih*'
+      ].join('\n');
+    }
+
+    // Render baris-baris input sesi Genset 25 KVA
+    function renderSessionsList() {
+      if (sessions.length === 0) {
+        sessionsContainer.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 py-5 px-4 text-center">
+            <p class="text-xs text-slate-300 font-medium">Tidak ada sesi Genset 25 KVA (0 sesi).</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">PLTS otomatis penuh <strong>00:00 – 24:00 (24 Hours)</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      sessionsContainer.innerHTML = sessions.map((s, idx) => {
+        const startMin = parseTimeToMinutes(s.start, false);
+        const endMin = parseTimeToMinutes(s.end, true);
+        const durText = (startMin !== null && endMin !== null && endMin > startMin)
+          ? formatMinutesToHMText(endMin - startMin)
+          : '-';
+
+        const hmS = parseFloat(s.hmStart);
+        const hmE = parseFloat(s.hmEnd);
+        const hmDiff = (!isNaN(hmS) && !isNaN(hmE)) ? `Δ${Number((hmE - hmS).toFixed(2))}` : '-';
+
+        return `
+          <div data-session-id="${s.uid}" class="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-md bg-amber-500/15 border border-amber-500/30 inline-flex items-center justify-center text-[10px]">${idx + 1}</span>
+                Sesi #${idx + 1}
+              </span>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span data-role="dur" class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-200 border border-amber-500/20 font-medium">Durasi: ${durText}</span>
+                <span data-role="hmdiff" class="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-200 border border-sky-500/20 font-medium">HM: ${hmDiff}</span>
+                <button type="button" data-action="remove-session" data-uid="${s.uid}" title="Hapus sesi"
+                  class="w-6 h-6 rounded-md bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center transition">
+                  <i class="fa-solid fa-trash-can text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Jam Aktif</label>
+                <input type="text" data-field="start" data-uid="${s.uid}" value="${s.start}" placeholder="00:09"
+                  class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Jam OFF</label>
+                <input type="text" data-field="end" data-uid="${s.uid}" value="${s.end}" placeholder="01:45"
+                  class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">HM Awal</label>
+                <input type="number" step="any" data-field="hmStart" data-uid="${s.uid}" value="${s.hmStart}" placeholder="1236"
+                  class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white text-center focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">HM Akhir</label>
+                <input type="number" step="any" data-field="hmEnd" data-uid="${s.uid}" value="${s.hmEnd}" placeholder="1238"
+                  class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm text-white text-center focus:outline-none focus:ring-2 focus:ring-sky-500 transition" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Update badge durasi & HM per baris tanpa me-render ulang input (agar fokus tidak hilang)
+    function updateSessionRowBadges() {
+      sessions.forEach((s) => {
+        const row = sessionsContainer.querySelector(`[data-session-id="${s.uid}"]`);
+        if (!row) return;
+        const durEl = row.querySelector('[data-role="dur"]');
+        const hmEl = row.querySelector('[data-role="hmdiff"]');
+
+        const startMin = parseTimeToMinutes(s.start, false);
+        const endMin = parseTimeToMinutes(s.end, true);
+        const durText = (startMin !== null && endMin !== null && endMin > startMin)
+          ? formatMinutesToHMText(endMin - startMin)
+          : '-';
+        if (durEl) durEl.textContent = `Durasi: ${durText}`;
+
+        const hmS = parseFloat(s.hmStart);
+        const hmE = parseFloat(s.hmEnd);
+        const hmDiff = (!isNaN(hmS) && !isNaN(hmE)) ? `Δ${Number((hmE - hmS).toFixed(2))}` : '-';
+        if (hmEl) hmEl.textContent = `HM: ${hmDiff}`;
+      });
+    }
+
+    // Render seluruh UI kalkulasi, timeline 24 jam, dan preview WA
+    function updateCalculationsUI() {
+      const data = computeReportData();
+      formattedDatePreview.textContent = data.dateEng;
+
+      // Update kartu ringkasan
+      calcPltsHours.textContent = `${data.pltsText} Hours`;
+      calcPltsHm.textContent = formatMinutesToHMText(data.pltsMinutes);
+      calcG25Hours.textContent = `${data.g25Text} Hours`;
+      calcG25Hm.textContent = formatMinutesToHMText(data.g25Minutes);
+
+      if (data.hmStartOverall !== null && data.hmEndOverall !== null) {
+        calcHmRange.textContent = `${data.hmStartOverall} – ${data.hmEndOverall}`;
+        calcHmDelta.textContent = `ΔHM: ${data.hmDeltaOverall}`;
+      } else {
+        calcHmRange.textContent = '-';
+        calcHmDelta.textContent = 'ΔHM: -';
+      }
+
+      // Render visual timeline 24 jam
+      const segments = [];
+      data.pltsIntervals.forEach(iv => segments.push({ ...iv, type: 'plts' }));
+      data.mergedG25.forEach(iv => segments.push({ ...iv, type: 'g25' }));
+      segments.sort((a, b) => a.start - b.start);
+
+      timelineBar.innerHTML = segments.map(seg => {
+        const widthPct = ((seg.end - seg.start) / 1440) * 100;
+        const label = `${seg.type === 'plts' ? 'PLTS' : 'G-25'}: ${formatMinutesToHHMM(seg.start)}–${formatMinutesToHHMM(seg.end, true)}`;
+        const cls = seg.type === 'plts'
+          ? 'bg-emerald-500/85 hover:bg-emerald-400 border-r border-slate-950/40'
+          : 'bg-amber-500 hover:bg-amber-400 border-r border-slate-950/40';
+        return `<div title="${label}" style="width: ${widthPct}%" class="h-full ${cls} transition-all duration-300 cursor-pointer"></div>`;
+      }).join('');
+
+      // Badge daftar rentang waktu
+      pltsIntervalsBadges.innerHTML = data.pltsRangeStrings.length
+        ? data.pltsRangeStrings.map(r => `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-mono text-[11px]">${r}</span>`).join('')
+        : '<span class="text-slate-500">-</span>';
+
+      g25IntervalsBadges.innerHTML = data.g25RangeStrings.length
+        ? data.g25RangeStrings.map(r => `<span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25 font-mono text-[11px]">${r}</span>`).join('')
+        : '<span class="text-slate-500">Tidak beroperasi (-)</span>';
+
+      // Peringatan validasi
+      if (data.warningMsg) {
+        validationWarningText.textContent = data.warningMsg;
+        validationWarning.classList.remove('hidden');
+        validationWarning.classList.add('flex');
+      } else {
+        validationWarning.classList.add('hidden');
+        validationWarning.classList.remove('flex');
+      }
+
+      // Render bubble WhatsApp
+      const escaped = data.activeMessage
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      waPreviewRendered.innerHTML = escaped.replace(/\*(.*?)\*/g, '<strong class="font-bold text-white">$1</strong>');
+
+      updateSessionRowBadges();
+    }
+
+    // Set toggle format WhatsApp
+    function setWaFormat(mode) {
+      waFormat = mode;
+      if (mode === 'compact') {
+        waFormatCompactBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow';
+        waFormatDetailBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white';
+      } else {
+        waFormatDetailBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-600 text-white shadow';
+        waFormatCompactBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white';
+      }
+      updateCalculationsUI();
+    }
+
+    // Muat contoh 22 Desember (sesuai foto monitoring)
+    function loadExample22Dec() {
+      reportDateInput.value = '2026-12-22';
+      sessions = [
+        { uid: nextSessionUid++, start: '00:09', end: '01:45', hmStart: '1236', hmEnd: '1238' },
+        { uid: nextSessionUid++, start: '17:07', end: '20:38', hmStart: '1238', hmEnd: '1242' }
+      ];
+      g69Input.value = '';
+      renderSessionsList();
+      updateCalculationsUI();
+      showToast('Contoh sesi 22 Desember dimuat!');
+    }
+
+    // Reset form
+    function resetForm() {
+      editingId = null;
+      reportDateInput.value = getTodayISO();
+      sessions = [];
+      g69Input.value = '';
+      formTitle.textContent = 'Input Laporan Harian';
+      formSubtitle.textContent = 'Catat sesi Jam Aktif & Jam OFF Genset 25 KVA beserta HM.';
+      saveBtnText.textContent = 'Simpan Laporan';
+      renderSessionsList();
+      updateCalculationsUI();
+    }
+
+    // Muat laporan lama ke form untuk diedit
+    function loadReportToForm(report) {
+      editingId = report.id;
+      reportDateInput.value = report.dateISO || getTodayISO();
+      g69Input.value = (report.g69Text && report.g69Text !== '-') ? report.g69Text : '';
+
+      if (Array.isArray(report.sessions) && report.sessions.length > 0) {
+        sessions = report.sessions.map(s => ({
+          uid: nextSessionUid++,
+          start: s.start || '00:00',
+          end: s.end || '00:00',
+          hmStart: s.hmStart !== undefined && s.hmStart !== null ? String(s.hmStart) : '',
+          hmEnd: s.hmEnd !== undefined && s.hmEnd !== null ? String(s.hmEnd) : ''
+        }));
+      } else {
+        sessions = [];
+      }
+
+      formTitle.textContent = 'Edit Laporan Harian';
+      formSubtitle.textContent = `Mengedit laporan tanggal ${formatDateEnglish(report.dateISO)}`;
+      saveBtnText.textContent = 'Perbarui Laporan';
+      renderSessionsList();
+      updateCalculationsUI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Render tabel riwayat laporan
+    function renderHistoryTable() {
+      historyCount.textContent = reportsList.length;
+
+      if (reportsList.length === 0) {
+        historyTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-12 text-center text-slate-400">
+              <div class="w-12 h-12 rounded-2xl bg-slate-800/80 mx-auto flex items-center justify-center mb-3 text-slate-500">
+                <i class="fa-regular fa-folder-open text-xl"></i>
+              </div>
+              <p class="font-medium text-slate-300">Belum ada laporan tersimpan</p>
+              <p class="text-xs text-slate-500 mt-1">Klik "Isi Contoh 22 Des" atau "+ Tambah Sesi" lalu simpan laporan Anda.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      historyTbody.innerHTML = reportsList.map((r) => {
+        const g25Ranges = Array.isArray(r.g25RangeStrings) && r.g25RangeStrings.length
+          ? r.g25RangeStrings.map(x => `<span class="inline-block px-1.5 py-0.5 mr-1 mb-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25 font-mono text-[11px]">${x}</span>`).join('')
+          : '<span class="text-slate-500 text-xs">-</span>';
+
+        const hmText = (r.hmStartOverall !== null && r.hmStartOverall !== undefined && r.hmEndOverall !== null && r.hmEndOverall !== undefined)
+          ? `<div class="font-semibold text-sky-300 text-xs">${r.hmStartOverall} – ${r.hmEndOverall}</div><div class="text-[11px] text-slate-400">Δ${r.hmDeltaOverall ?? (r.hmEndOverall - r.hmStartOverall)}</div>`
+          : '<span class="text-slate-500 text-xs">-</span>';
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3.5 px-4 sm:px-6 font-semibold text-white whitespace-nowrap">
+              ${formatDateEnglish(r.dateISO)}
+              <div class="text-[11px] font-normal text-slate-500">${r.dateISO || ''}</div>
+            </td>
+            <td class="py-3.5 px-4 max-w-[220px]">${g25Ranges}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-amber-300">
+              ${r.g25Text ?? '-'} Hours
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-semibold text-xs">
+                <i class="fa-solid fa-solar-panel text-amber-300 text-[10px]"></i>
+                ${r.pltsText ?? '24'} Hours
+              </span>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${hmText}</td>
+            <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-action="copy" data-id="${r.id}"
+                  title="Salin Pesan WA (${waFormat === 'detail' ? 'Detail' : 'Ringkas'})"
+                  class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition">
+                  <i class="fa-brands fa-whatsapp mr-1"></i>Salin WA
+                </button>
+                <button type="button" data-action="edit" data-id="${r.id}"
+                  title="Edit Laporan"
+                  class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button type="button" data-action="delete" data-id="${r.id}"
+                  title="Hapus Laporan"
+                  class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-medium transition">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Export CSV / Excel lengkap
+    function exportToCSV() {
+      if (reportsList.length === 0) {
+        showToast('Belum ada data untuk diunduh.', 'error');
+        return;
+      }
+
+      const headers = [
+        'Tanggal (ISO)', 'Tanggal (Format WA)',
+        'Sesi Genset 25 KVA', 'Rentang PLTS',
+        'Total Genset 25 KVA (Hours)', 'Total PLTS (Hours)',
+        'HM Awal', 'HM Akhir', 'Delta HM',
+        'Genset 6.9 KVA (Hours)', 'Total Operation (Hours)'
+      ];
+
+      const rows = reportsList.map((r) => [
+        r.dateISO || '',
+        formatDateEnglish(r.dateISO),
+        Array.isArray(r.g25RangeStrings) ? r.g25RangeStrings.join(' | ') : '',
+        Array.isArray(r.pltsRangeStrings) ? r.pltsRangeStrings.join(' | ') : '',
+        r.g25Text ?? '-',
+        r.pltsText ?? '24',
+        r.hmStartOverall ?? '',
+        r.hmEndOverall ?? '',
+        r.hmDeltaOverall ?? '',
+        r.g69Text ?? '-',
+        24
+      ]);
+
+      const csvContent = [
+        headers.join(','),
+        ...rows.map(row => row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `daily-report-fuel-storage-power-${getTodayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh!');
+    }
+
+    // Handler salin pesan WA dari preview
+    function handleCopyCurrentWA() {
+      const data = computeReportData();
+      if (copyTextToClipboard(data.activeMessage)) {
+        showToast(`Pesan WA (${waFormat === 'detail' ? 'Detail' : 'Ringkas'}) tersalin!`);
+        copyBadge.classList.remove('hidden');
+        copyWaBtnText.textContent = 'Tersalin!';
+        setTimeout(() => {
+          copyBadge.classList.add('hidden');
+          copyWaBtnText.textContent = 'Salin Pesan WA';
+        }, 2000);
+      } else {
+        showToast('Gagal menyalin pesan.', 'error');
+      }
+    }
+
+    // Event listeners
+    reportDateInput.addEventListener('input', updateCalculationsUI);
+    g69Input.addEventListener('input', updateCalculationsUI);
+    clearG69Btn.addEventListener('click', () => {
+      g69Input.value = '';
+      updateCalculationsUI();
+    });
+
+    addSessionBtn.addEventListener('click', () => {
+      // Isi otomatis HM Awal dari HM Akhir sesi sebelumnya bila ada
+      const lastSession = sessions[sessions.length - 1];
+      const suggestedHmStart = lastSession && lastSession.hmEnd ? lastSession.hmEnd : '';
+      sessions.push({
+        uid: nextSessionUid++,
+        start: '',
+        end: '',
+        hmStart: suggestedHmStart,
+        hmEnd: ''
+      });
+      renderSessionsList();
+      updateCalculationsUI();
+    });
+
+    sessionsContainer.addEventListener('input', (e) => {
+      const target = e.target;
+      const uid = Number(target.getAttribute('data-uid'));
+      const field = target.getAttribute('data-field');
+      if (!uid || !field) return;
+      const s = sessions.find(item => item.uid === uid);
+      if (!s) return;
+      s[field] = target.value;
+      updateCalculationsUI();
+    });
+
+    sessionsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action="remove-session"]');
+      if (!btn) return;
+      const uid = Number(btn.getAttribute('data-uid'));
+      sessions = sessions.filter(item => item.uid !== uid);
+      renderSessionsList();
+      updateCalculationsUI();
+    });
+
+    loadExampleBtn.addEventListener('click', loadExample22Dec);
+    resetFormBtn.addEventListener('click', resetForm);
+    waFormatCompactBtn.addEventListener('click', () => setWaFormat('compact'));
+    waFormatDetailBtn.addEventListener('click', () => setWaFormat('detail'));
+    copyWaBtn.addEventListener('click', handleCopyCurrentWA);
+    copyWaBtnLeft.addEventListener('click', handleCopyCurrentWA);
+    exportCsvBtn.addEventListener('click', exportToCSV);
+
+    // Simpan / Update ke Firestore
+    reportForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = computeReportData();
+
+      if (!currentUser || !reportsColRef) {
+        showToast('Database belum terhubung. Silakan tunggu sebentar.', 'error');
+        return;
+      }
+
+      const payload = {
+        dateISO: data.dateISO,
+        dateEng: data.dateEng,
+        sessions: sessions.map(({ start, end, hmStart, hmEnd }) => ({
+          start: start.trim(),
+          end: end.trim(),
+          hmStart: hmStart === '' ? null : Number(hmStart),
+          hmEnd: hmEnd === '' ? null : Number(hmEnd)
+        })),
+        g25RangeStrings: data.g25RangeStrings,
+        pltsRangeStrings: data.pltsRangeStrings,
+        g25Minutes: data.g25Minutes,
+        pltsMinutes: data.pltsMinutes,
+        g25Text: data.g25Text,
+        pltsText: data.pltsText,
+        g69Text: data.g69Text,
+        hmStartOverall: data.hmStartOverall,
+        hmEndOverall: data.hmEndOverall,
+        hmDeltaOverall: data.hmDeltaOverall,
+        totalHours: 24,
+        messageCompact: data.messageCompact,
+        messageDetail: data.messageDetail,
+        updatedAt: Date.now()
+      };
+
+      saveBtn.disabled = true;
+      try {
+        if (editingId) {
+          await updateDoc(doc(db, reportsColRef.path, editingId), payload);
+          showToast('Laporan berhasil diperbarui!');
+        } else {
+          payload.createdAt = Date.now();
+          await addDoc(reportsColRef, payload);
+          showToast('Laporan berhasil disimpan ke riwayat!');
+        }
+        resetForm();
+      } catch (err) {
+        console.error('Gagal menyimpan:', err);
+        showToast('Gagal menyimpan laporan ke database.', 'error');
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    // Event delegation tombol aksi tabel riwayat
+    historyTbody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const id = btn.getAttribute('data-id');
+      const report = reportsList.find(r => r.id === id);
+      if (!report) return;
+
+      if (action === 'copy') {
+        const msg = waFormat === 'detail'
+          ? (report.messageDetail || buildWAMessage(formatDateEnglish(report.dateISO), report.pltsText || '24', report.g25Text || '-', report.g69Text || '-', report.pltsRangeStrings || [], report.g25RangeStrings || [], report.hmStartOverall ?? null, report.hmEndOverall ?? null, report.hmDeltaOverall ?? null, 'detail'))
+          : (report.messageCompact || report.message || buildWAMessage(formatDateEnglish(report.dateISO), report.pltsText || '24', report.g25Text || '-', report.g69Text || '-', report.pltsRangeStrings || [], report.g25RangeStrings || [], report.hmStartOverall ?? null, report.hmEndOverall ?? null, report.hmDeltaOverall ?? null, 'compact'));
+
+        if (copyTextToClipboard(msg)) {
+          showToast(`Pesan WA (${formatDateEnglish(report.dateISO)}) disalin!`);
+        } else {
+          showToast('Gagal menyalin pesan.', 'error');
+        }
+      } else if (action === 'edit') {
+        loadReportToForm(report);
+      } else if (action === 'delete') {
+        pendingDeleteId = id;
+        deleteTargetDate.textContent = formatDateEnglish(report.dateISO);
+        deleteModal.classList.remove('hidden');
+        deleteModal.classList.add('flex');
+      }
+    });
+
+    // Modal Hapus
+    cancelDeleteBtn.addEventListener('click', () => {
+      pendingDeleteId = null;
+      deleteModal.classList.add('hidden');
+      deleteModal.classList.remove('flex');
+    });
+
+    confirmDeleteBtn.addEventListener('click', async () => {
+      if (!pendingDeleteId || !currentUser || !reportsColRef) return;
+      try {
+        await deleteDoc(doc(db, reportsColRef.path, pendingDeleteId));
+        if (editingId === pendingDeleteId) resetForm();
+        showToast('Laporan berhasil dihapus.');
+      } catch (err) {
+        console.error('Gagal menghapus:', err);
+        showToast('Gagal menghapus laporan.', 'error');
+      } finally {
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+        deleteModal.classList.remove('flex');
+      }
+    });
+
+    // Inisialisasi Firebase & Auth
+    async function initFirebase() {
+      try {
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        dbStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        dbStatusText.textContent = 'Cloud Terhubung';
+
+        reportsColRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'daily_reports');
+
+        onSnapshot(
+          reportsColRef,
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            list.sort((a, b) => {
+              const dateA = a.dateISO || '';
+              const dateB = b.dateISO || '';
+              if (dateB !== dateA) return dateB.localeCompare(dateA);
+              return (b.updatedAt || 0) - (a.updatedAt || 0);
+            });
+            reportsList = list;
+            renderHistoryTable();
+          },
+          (error) => {
+            console.error('Error membaca data:', error);
+            dbStatusDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+            dbStatusText.textContent = 'Koneksi Gagal';
+            historyTbody.innerHTML = `
+              <tr>
+                <td colspan="6" class="py-10 text-center text-rose-300 text-sm">
+                  Gagal memuat riwayat laporan dari database.
+                </td>
+              </tr>
+            `;
+          }
+        );
+      } catch (err) {
+        console.error('Inisialisasi Firebase gagal:', err);
+        dbStatusDot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        dbStatusText.textContent = 'Mode Offline';
+        reportsList = [];
+        renderHistoryTable();
+      }
+    }
+
+    // Inisialisasi awal
+    reportDateInput.value = getTodayISO();
+    updateBubbleClock();
+    setInterval(updateBubbleClock, 30000);
+    renderSessionsList();
+    updateCalculationsUI();
+    initFirebase();
+  </script>
+</body>
+</html>
